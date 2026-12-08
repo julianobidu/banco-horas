@@ -41,6 +41,29 @@ const un = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 let D = null;
 const ler = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const gravar = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+async function decifrar(p, cod, iter) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(cod), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: un(p.salt), iterations: iter, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+  const bin = await crypto.subtle.decrypt({name: 'AES-GCM', iv: un(p.iv)}, key, un(p.dados));
+  return await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+}
+let avTimer = null;
+async function aoVivo(nome, cod) {
+  try {
+    const r = await fetch('https://api.github.com/repos/julianobidu/banco-horas/contents/aovivo.json?t=' + Date.now(), {headers: {Accept: 'application/vnd.github.raw'}, cache: 'no-store'});
+    if (!r.ok) return;
+    const d = await r.json();
+    const p = d.pessoas && d.pessoas[nome];
+    if (!p) return;
+    let html = await decifrar(p, cod, 310000);
+    const min = Math.round((Date.now() - new Date(d.atualizado).getTime()) / 60000);
+    if (min > 30) html = html.replace('pelo monitor do escritório', 'pelo monitor do escritório — <b style="color:var(--neg)">há ' + min + ' min (monitor desligado?)</b>');
+    const box = document.createElement('div'); box.id = 'aovivo-box'; box.innerHTML = html;
+    const old = document.getElementById('aovivo-box');
+    if (old) old.replaceWith(box); else { const top = document.querySelector('#app .top'); if (top) top.after(box); else $('app').prepend(box); }
+    if (!avTimer) avTimer = setInterval(() => { if (!document.hidden) aoVivo(nome, cod); }, 120000);
+  } catch (e) {}
+}
 async function abrir(nome, cod, lembrar) {
   const p = D.pessoas.find((x) => x.nome === nome);
   if (!p) return false;
@@ -50,6 +73,7 @@ async function abrir(nome, cod, lembrar) {
     const bin = await crypto.subtle.decrypt({name: 'AES-GCM', iv: un(p.iv)}, key, un(p.dados));
     const txt = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     $('app').innerHTML = txt + '<button class="sair" type="button" id="sair">Sair deste celular</button>';
+    aoVivo(nome, cod);
     $('sair').onclick = () => { gravar('bh_nome', null); gravar('bh_cod', null); location.reload(); };
     if (lembrar) { gravar('bh_nome', nome); gravar('bh_cod', cod); }
     return true;
