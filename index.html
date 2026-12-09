@@ -64,6 +64,17 @@ async function aoVivo(nome, cod) {
     if (!avTimer) avTimer = setInterval(() => { if (!document.hidden) aoVivo(nome, cod); }, 120000);
   } catch (e) {}
 }
+async function foto(nome, cod) {
+  try {
+    const r = await fetch('fotos.json?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) return;
+    const d = await r.json(); const p = d.pessoas && d.pessoas[nome];
+    if (!p) return;
+    const src = await decifrar(p, cod, d.iter);
+    const av = document.querySelector('#app .top .av');
+    if (av && src.startsWith('data:image/')) { const im = document.createElement('img'); im.className = 'av'; im.alt = ''; im.src = src; av.replaceWith(im); }
+  } catch (e) {}
+}
 async function abrir(nome, cod, lembrar) {
   const p = D.pessoas.find((x) => x.nome === nome);
   if (!p) return false;
@@ -73,7 +84,7 @@ async function abrir(nome, cod, lembrar) {
     const bin = await crypto.subtle.decrypt({name: 'AES-GCM', iv: un(p.iv)}, key, un(p.dados));
     const txt = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     $('app').innerHTML = txt + '<button class="sair" type="button" id="sair">Sair deste celular</button>';
-    aoVivo(nome, cod);
+    aoVivo(nome, cod); foto(nome, cod);
     $('sair').onclick = () => { gravar('bh_nome', null); gravar('bh_cod', null); location.reload(); };
     if (lembrar) { gravar('bh_nome', nome); gravar('bh_cod', cod); }
     return true;
