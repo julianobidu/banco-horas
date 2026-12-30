@@ -29,8 +29,12 @@ footer{font-size:12px;color:var(--mut);margin-top:8px}
 .login button,.sair{margin-top:14px;width:100%;font:inherit;font-weight:700;font-size:17px;padding:12px;border-radius:10px;border:0;background:var(--acc);color:#fff;cursor:pointer}
 .sair{background:transparent;color:var(--mut);border:1px solid var(--line);font-weight:400;font-size:14px;padding:8px}
 .erro{color:var(--neg);font-size:14px;margin-top:8px;min-height:1em}
+.grp{margin-top:12px;border:1px solid #7fd8a0;border-radius:10px;overflow:hidden}
+.login .grp .cab{display:block;margin:0;background:#00b050;color:#fff;font-weight:700;text-align:center;padding:8px 10px;letter-spacing:.03em;font-size:15px}
+.login .grp select{border:0;border-radius:0;background:#fff;color:#000;font-weight:700;text-align:center;text-align-last:center}
 </style></head><body><main id="app">
 <div class="card login"><h1 style="margin-bottom:4px">Banco de horas e produção</h1><div class="mut">Expedição Botucaraí</div>
+<div class="grp" id="grp" hidden><label class="cab" for="grupo">BANCO DE HORAS</label><select id="grupo"></select></div>
 <label for="nome">Seu nome</label><select id="nome"></select>
 <label for="cod">Seu código (6 números)</label><input id="cod" inputmode="numeric" maxlength="6" autocomplete="off">
 <button id="entrar" type="button">Ver meus dados</button><div class="erro" id="erro"></div>
@@ -93,7 +97,19 @@ async function abrir(nome, cod, lembrar) {
 fetch('dados.json?t=' + Date.now(), {cache: 'no-store'}).then((r) => r.json()).then(async (d) => {
   D = d;
   $('atu').textContent = 'Atualizado em ' + d.atualizado;
-  $('nome').innerHTML = '<option value="">Escolha…</option>' + d.pessoas.map((p) => '<option>' + p.nome + '</option>').join('');
+  // grupos (EQUIPE JULIANO, EQUIPE EDINELSE…): primeiro o grupo, depois só os nomes dele
+  const grupos = [...new Set(d.pessoas.map((p) => p.grupo).filter(Boolean))];
+  const nomes = () => {
+    const g = $('grupo').value;
+    $('nome').innerHTML = '<option value="">Escolha…</option>' + d.pessoas.filter((p) => !grupos.length || p.grupo === g).map((p) => '<option>' + p.nome + '</option>').join('');
+  };
+  if (grupos.length) {
+    $('grupo').innerHTML = grupos.map((g) => '<option>' + g + '</option>').join('');
+    const gs = ler('bh_grupo'); if (gs && grupos.includes(gs)) $('grupo').value = gs;
+    $('grupo').onchange = () => { gravar('bh_grupo', $('grupo').value); nomes(); };
+    $('grp').hidden = false;
+  }
+  nomes();
   const n = ler('bh_nome'), c = ler('bh_cod');
   if (n && c && await abrir(n, c, false)) return;
   $('entrar').onclick = async () => {
